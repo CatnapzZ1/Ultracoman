@@ -1,14 +1,18 @@
+<img src="assets/logo.png" width="96" alt="">
+
 # Ultracoman
 
-Ultracoman 是用 C 编写的 Linux 串口工具。标准输入的字节发往串口，收到的字节写到标准输出，诊断信息写到标准错误。
+[简体中文](README.zh-CN.md)
+
+A Linux serial terminal in C. It sends stdin to the port and writes received bytes to stdout. Errors go to stderr.
 
 ```sh
 make
 ./build/ultracoman /dev/ttyUSB0 115200
 ```
 
-把设备路径和波特率换成实际值。串口使用 8N1，关闭流控，支持 9600、19200、38400、57600、115200 波特。
+The port uses 8N1 without flow control at 9600, 19200, 38400, 57600 or 115200 baud.
 
-交互时按 `Ctrl+]` 退出。要记录收到的数据，可在命令末尾加 `> capture.bin`。从文件或管道发送时，所有字节均原样发送，读到 EOF 后退出。
+Press `Ctrl+]` to quit. File and pipe input is sent verbatim until EOF. Use `> log.bin` to record output.
 
-运行 `make test` 可用 Python 3 和伪终端测试收发与退出行为，无需串口硬件。
+`make test` runs Python 3 pseudo-terminal tests.
