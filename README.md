@@ -1,10 +1,8 @@
-<img src="assets/logo.png" width="96" alt="">
-
-# Ultracoman
+# <img src="assets/logo.png" width="96" align="middle" alt=""> Ultracoman
 
 [简体中文](README.zh-CN.md)
 
-A Linux serial terminal in C. It sends stdin to the port and writes received bytes to stdout. Errors go to stderr.
+A Linux serial terminal in C. It sends stdin to the port, received bytes to stdout and errors to stderr.
 
 ```sh
 make
@@ -13,6 +11,6 @@ make
 
 The port uses 8N1 without flow control at 9600, 19200, 38400, 57600 or 115200 baud.
 
-Press `Ctrl+]` to quit. File and pipe input is sent verbatim until EOF. Use `> log.bin` to record output.
+Press `Ctrl+]` to quit. File and pipe input is sent verbatim until EOF. Record output with `> log.bin`.
 
 `make test` runs Python 3 pseudo-terminal tests.

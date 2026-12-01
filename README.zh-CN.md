@@ -1,6 +1,4 @@
-<img src="assets/logo.png" width="96" alt="">
-
-# Ultracoman
+# <img src="assets/logo.png" width="96" align="middle" alt=""> Ultracoman
 
 [English](README.md)
 
