@@ -1,21 +1,16 @@
 #include "ultracoman/event_loop.h"
 #include "ultracoman/io.h"
 
-#include <asm-generic/errno-base.h>
 #include <errno.h>
 #include <poll.h>
-#include <stddef.h>
-#include <sys/poll.h>
+#include <string.h>
 #include <unistd.h>
 
-int event_loop_run(int serial_fd, unsigned char quit_key) {
-  struct pollfd fds[2];
-
-  fds[0].fd = STDIN_FILENO;
-  fds[0].events = POLLIN;
-
-  fds[1].fd = serial_fd;
-  fds[1].events = POLLIN;
+int event_loop_run(int serial_fd, int quit_key) {
+  struct pollfd fds[2] = {
+      {.fd = serial_fd, .events = POLLIN},
+      {.fd = STDIN_FILENO, .events = POLLIN},
+  };
 
   for (;;) {
     int result = poll(fds, 2, -1);
@@ -28,57 +23,51 @@ int event_loop_run(int serial_fd, unsigned char quit_key) {
       return -1;
     }
 
-    if (fds[0].revents & POLLIN) {
-      unsigned char buf[4096];
-
-      ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
-
-      if (n < 0) {
-        if (errno == EINTR) {
-          continue;
-        }
+    for (size_t i = 0; i < 2; i++) {
+      short events = fds[i].revents;
+      if (events & POLLNVAL) {
+        errno = EBADF;
         return -1;
       }
-
-      if (n == 0) {
-        return 0;
-      }
-
-      for (ssize_t i = 0; i < n; i++) {
-        if (buf[i] == quit_key) {
+      /* A hung-up peer can still have buffered data to read. */
+      if (!(events & POLLIN)) {
+        if (events & POLLHUP) {
           return 0;
         }
-
-        if (io_write_all(serial_fd, &buf[i], 1) < 0) {
+        if (events & POLLERR) {
+          errno = EIO;
           return -1;
         }
+        continue;
       }
-    }
 
-    if (fds[1].revents & POLLIN) {
       unsigned char buf[4096];
-
-      ssize_t n = read(serial_fd, buf, sizeof(buf));
-
+      ssize_t n = read(fds[i].fd, buf, sizeof(buf));
       if (n < 0) {
         if (errno == EINTR) {
           continue;
         }
-
         return -1;
       }
-
       if (n == 0) {
         return 0;
       }
 
-      if (io_write_all(STDOUT_FILENO, buf, (size_t)n) < 0) {
+      int output = STDOUT_FILENO;
+      const unsigned char *quit = NULL;
+      if (fds[i].fd == STDIN_FILENO) {
+        output = serial_fd;
+        if (quit_key >= 0) {
+          quit = memchr(buf, quit_key, (size_t)n);
+        }
+      }
+      size_t len = quit ? (size_t)(quit - buf) : (size_t)n;
+      if (io_write_all(output, buf, len) < 0) {
         return -1;
       }
-    }
-
-    if (fds[1].revents & (POLLERR | POLLHUP | POLLNVAL)) {
-      return 0;
+      if (quit) {
+        return 0;
+      }
     }
   }
 }

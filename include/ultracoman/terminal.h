@@ -3,6 +3,6 @@
 
 int terminal_enter_raw(void);
 
-void terminal_restore(void);
+int terminal_restore(void);
 
 #endif // !ULTRACOMAN_TERMINAL_H

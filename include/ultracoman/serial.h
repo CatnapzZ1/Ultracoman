@@ -3,6 +3,9 @@
 
 #include "ultracoman/config.h"
 
-int serial_open(const SerialOptions *options);
+#include <termios.h>
+
+int serial_open(const SerialOptions *options, struct termios *saved);
+int serial_close(int fd, const struct termios *saved);
 
 #endif // !ULTRACOMAN_SERIAL_H

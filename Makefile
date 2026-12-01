@@ -22,14 +22,17 @@ SOURCES := \
 
 OBJECTS := $(SOURCES:src/%.c=build/%.o)
 
-.PHONY: all clean
+.PHONY: all test clean
 
-all:$(TARGET)
+all: $(TARGET)
+
+test: $(TARGET)
+	python3 tests/test_serial.py $(TARGET)
 
 $(TARGET): $(OBJECTS)
 	$(CC) $(OBJECTS) $(LDFLAGS) -o $@
 
-build/%.o: src/%.c | build
+build/%.o: src/%.c $(wildcard include/ultracoman/*.h) | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 build:

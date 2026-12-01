@@ -3,6 +3,6 @@
 
 #include <stddef.h>
 
-int io_write_all(int fd, const void *date, size_t len);
+int io_write_all(int fd, const void *data, size_t len);
 
 #endif

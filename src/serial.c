@@ -5,35 +5,7 @@
 #include <termios.h>
 #include <unistd.h>
 
-static int baud_to_speed(int baud, speed_t *speed) {
-  switch (baud) {
-  case 9600:
-    *speed = B9600;
-    return 0;
-
-  case 19200:
-    *speed = B19200;
-    return 0;
-
-  case 38400:
-    *speed = B38400;
-    return 0;
-
-  case 57600:
-    *speed = B57600;
-    return 0;
-
-  case 115200:
-    *speed = B115200;
-    return 0;
-
-  default:
-    errno = EINVAL;
-    return -1;
-  }
-}
-
-int serial_open(const SerialOptions *options) {
+int serial_open(const SerialOptions *options, struct termios *saved) {
   /* Avoid waiting for carrier detect before we can enable CLOCAL. */
   int fd = open(options->device, O_RDWR | O_NOCTTY | O_NONBLOCK);
 
@@ -41,52 +13,45 @@ int serial_open(const SerialOptions *options) {
     return -1;
   }
 
-  struct termios tty;
+  /* A closed standard stream must not turn into a second serial endpoint. */
+  if (fd <= STDERR_FILENO) {
+    int serial_fd = fcntl(fd, F_DUPFD, STDERR_FILENO + 1);
+    if (serial_fd < 0) {
+      goto error;
+    }
+    close(fd);
+    fd = serial_fd;
+  }
 
-  if (tcgetattr(fd, &tty) < 0) {
+  if (tcgetattr(fd, saved) < 0) {
     goto error;
   }
 
+  struct termios tty = *saved;
   cfmakeraw(&tty);
+  tty.c_iflag &= ~(IXOFF | IXANY);
 
-  speed_t speed;
-
-  if (baud_to_speed(options->baud, &speed) < 0) {
+  if (cfsetispeed(&tty, options->speed) < 0 ||
+      cfsetospeed(&tty, options->speed) < 0) {
     goto error;
   }
 
-  if (cfsetispeed(&tty, speed) < 0) {
-    goto error;
-  }
-
-  if (cfsetospeed(&tty, speed) < 0) {
-    goto error;
-  }
-
-  tty.c_cflag &= ~CSIZE;
-  tty.c_cflag |= CS8;
-
-  tty.c_cflag &= ~PARENB;
-
-  tty.c_cflag &= ~CSTOPB;
-
-  tty.c_cflag |= CREAD | CLOCAL;
-
+  tty.c_cflag &= ~(CSIZE | PARENB | CSTOPB);
+  tty.c_cflag |= CS8 | CREAD | CLOCAL;
 #ifdef CRTSCTS
   tty.c_cflag &= ~CRTSCTS;
-#endif /* ifdef CRTSCTS                                                        \
-        */
+#endif
 
   tty.c_cc[VMIN] = 1;
   tty.c_cc[VTIME] = 0;
 
-  if (tcsetattr(fd, TCSANOW, &tty) < 0) {
-    goto error;
-  }
-
   /* Keep the existing read/write loop in blocking mode. */
   int flags = fcntl(fd, F_GETFL);
   if (flags < 0 || fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) < 0) {
+    goto error;
+  }
+
+  if (tcsetattr(fd, TCSANOW, &tty) < 0) {
     goto error;
   }
 
@@ -101,4 +66,20 @@ error: {
 }
 
   return -1;
+}
+
+int serial_close(int fd, const struct termios *saved) {
+  /* Transmit queued bytes at the session's baud rate before restoring it. */
+  int result;
+  do {
+    result = tcsetattr(fd, TCSADRAIN, saved);
+  } while (result < 0 && errno == EINTR);
+
+  if (result < 0) {
+    int saved_errno = errno;
+    close(fd);
+    errno = saved_errno;
+    return -1;
+  }
+  return close(fd);
 }
